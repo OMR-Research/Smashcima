@@ -47,4 +47,4 @@ def get_line_endpoints(mask: np.ndarray) -> List[Point]:
     if cv_points is None:
         return []
 
-    return [Point(x, y) for x, y in cv_points.squeeze(axis=1)]
+    return [Point(x, y) for x, y in cv_points.reshape(-1, 2)]
