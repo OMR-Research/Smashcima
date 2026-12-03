@@ -91,13 +91,20 @@ class Quilter:
         minCut = np.zeros_like(patch, dtype=bool)
 
         if x > 0:
-            left = (patch[:, :overlap] - canvas[y:y+dy, x:x+overlap]) / 255.0
+            # (cast first, uint8 subtraction would wrap around)
+            left = (
+                patch[:, :overlap].astype(np.float32)
+                - canvas[y:y+dy, x:x+overlap]
+            ) / 255.0
             leftL2 = np.sum(left**2, axis=2)
             for i, j in enumerate(self.dijkstra_path(leftL2)):
                 minCut[i, :j] = True
 
         if y > 0:
-            up = (patch[:overlap, :] - canvas[y:y+overlap, x:x+dx]) / 255.0
+            up = (
+                patch[:overlap, :].astype(np.float32)
+                - canvas[y:y+overlap, x:x+dx]
+            ) / 255.0
             upL2 = np.sum(up**2, axis=2)
             for j, i in enumerate(self.dijkstra_path(upL2.T)):
                 minCut[:i, j] = True
@@ -139,6 +146,6 @@ class Quilter:
     def random_patch(self, source_texture: np.ndarray, block_size_px: int):
         """Take a random square block patch from the source texture"""
         h, w, _ = source_texture.shape
-        i = np.random.randint(h - block_size_px)
-        j = np.random.randint(w - block_size_px)
+        i = self.rng.randrange(h - block_size_px)
+        j = self.rng.randrange(w - block_size_px)
         return source_texture[i:i+block_size_px, j:j+block_size_px]
