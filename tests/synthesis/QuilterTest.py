@@ -1,6 +1,7 @@
 import random
 import unittest
 
+import cv2
 import numpy as np
 
 from smashcima.synthesis.page.Quilter import Quilter
@@ -21,6 +22,41 @@ class QuilterTest(unittest.TestCase):
         return Quilter(random.Random(seed)).quilt_texture_to_dimensions(
             uneven_texture(), target_width_px=700, target_height_px=500
         )
+
+    def test_blocks_are_not_visible(self):
+        # blocks come from bright and dark places of the source texture,
+        # but the brightness must not jump from one block to the next
+        result = self.quilt(0)
+        smooth = cv2.GaussianBlur(
+            result[:, :, 0].astype(np.float32), (0, 0), 12
+        )
+        self.assertLess(smooth.max() - smooth.min(), 12)
+
+    def test_it_keeps_grain_and_mean_color(self):
+        source, result = uneven_texture(), self.quilt(0)
+        self.assertAlmostEqual(
+            float(result[:, :, 0].mean()), float(source[:, :, 0].mean()), delta=4
+        )
+        self.assertGreater(
+            float((result[:, :, 0] - cv2.GaussianBlur(
+                result[:, :, 0].astype(np.float32), (0, 0), 3)).std()), 2.5
+        )
+        self.assertTrue((result[:, :, 3] == 255).all())
+
+    def test_flattening_keeps_the_color_of_large_textures(self):
+        # real patches have millions of pixels, where a float32 sum drifts
+        rng = np.random.default_rng(0)
+        texture = np.full((2200, 2800, 4), 255, dtype=np.uint8)
+        texture[:, :, :3] = np.clip(
+            rng.normal((178, 206, 221), 4, size=(2200, 2800, 3)), 0, 255
+        )
+        flat = Quilter.flatten_brightness(texture, block_size_px=700)
+        for c in range(3):
+            self.assertAlmostEqual(
+                float(flat[:, :, c].mean()),
+                float(texture[:, :, c].mean()),
+                delta=0.3
+            )
 
     def test_the_given_rng_determines_the_result(self):
         np.random.seed(1)

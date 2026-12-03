@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import random
 import heapq
@@ -35,6 +36,9 @@ class Quilter:
             (min(source_texture.shape[0], source_texture.shape[1]) - 1) \
             * self.source_texture_block_size_ratio
         )
+
+        # blocks from bright and dark places would otherwise form visible tiles
+        source_texture = self.flatten_brightness(source_texture, block_size_px)
 
         # how much will the blocks overlap (in pixels)
         overlap_px = int(block_size_px * self.overlap_ratio)
@@ -78,6 +82,21 @@ class Quilter:
             offset_width:target_width_px + offset_width
         ]
     
+    @staticmethod
+    def flatten_brightness(
+        texture: np.ndarray,
+        block_size_px: int
+    ) -> np.ndarray:
+        """Removes slow brightness and color changes, keeps grain and stains.
+        The alpha channel is not modified."""
+        color = texture[:, :, :3].astype(np.float32)
+        slow = cv2.GaussianBlur(color, (0, 0), max(block_size_px / 6, 1))
+        mean = color.mean(axis=(0, 1), dtype=np.float64)
+        flat = color - slow + mean.astype(np.float32)
+        result = texture.copy()
+        result[:, :, :3] = np.clip(np.round(flat), 0, 255).astype(np.uint8)
+        return result
+
     def overlap_canvas_over_patch(
         self,
         patch: np.ndarray, 
